@@ -22,7 +22,7 @@ public sealed class PresenceWorkerTests : IAsyncDisposable
 
     public PresenceWorkerTests()
     {
-        _accounts = new AccountStore(Path.Combine(_directory, "accounts.json"));
+        _accounts = new AccountStore(Path.Combine(_directory, "accounts.json"), new TokenProtector(Path.Combine(_directory, "key")));
         Link(DateTimeOffset.UtcNow.AddDays(7));
     }
 

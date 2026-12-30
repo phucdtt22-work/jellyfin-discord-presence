@@ -10,8 +10,11 @@ public sealed class AccountTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory().FullName;
     private readonly Guid _user = Guid.NewGuid();
+    private readonly TokenPair _tokens = new("a", "r", DateTimeOffset.UnixEpoch);
 
     private string FilePath => Path.Combine(_directory, "accounts.json");
+
+    private string KeyPath => Path.Combine(_directory, "data", "key");
 
     public void Dispose() => Directory.Delete(_directory, true);
 
@@ -19,12 +22,12 @@ public sealed class AccountTests : IDisposable
     public void Store_SurvivesARestart()
     {
         var library = Guid.NewGuid();
-        new AccountStore(FilePath).Update(_user, a => a with
+        OpenStore().Update(_user, a => a with
         {
             Settings = a.Settings with { ExcludedLibraries = [library], StatusLine = StatusLine.State },
             Tokens = new TokenPair("a", "r", DateTimeOffset.UnixEpoch),
         });
-        var loaded = new AccountStore(FilePath).Get(_user);
+        var loaded = OpenStore().Get(_user);
         Assert.Equal("r", loaded.Tokens!.RefreshToken);
         Assert.Equal([library], loaded.Settings.ExcludedLibraries);
         Assert.Equal(StatusLine.State, loaded.Settings.StatusLine);
@@ -38,15 +41,54 @@ public sealed class AccountTests : IDisposable
             return;
         }
 
-        new AccountStore(FilePath).Update(_user, a => a);
+        OpenStore().Update(_user, a => a);
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(FilePath));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(KeyPath));
+    }
+
+    [Fact]
+    public void Store_EncryptsTokensFromTheFirstVersion()
+    {
+        File.WriteAllText(FilePath, $$$"""
+            [{"UserId":"{{{_user}}}","Settings":{"Enabled":false},"ApplicationId":"7","Discord":null,
+              "Tokens":{"AccessToken":"plain-access","RefreshToken":"plain-refresh","ExpiresAt":"2026-12-30T00:00:00+00:00"}}]
+            """);
+        Assert.Equal("plain-refresh", OpenStore().Get(_user).Tokens!.RefreshToken);
+        Assert.DoesNotContain("plain-", File.ReadAllText(FilePath), StringComparison.Ordinal);
+        var reopened = OpenStore().Get(_user);
+        Assert.Equal("plain-access", reopened.Tokens!.AccessToken);
+        Assert.Equal("7", reopened.ApplicationId);
+        Assert.False(reopened.Settings.Enabled);
+    }
+
+    [Fact]
+    public void Store_KeepsSettingsWhenTheKeyIsLost()
+    {
+        OpenStore().Update(_user, a => a with { Settings = a.Settings with { Enabled = false }, Tokens = _tokens });
+        File.Delete(KeyPath);
+        var account = OpenStore().Get(_user);
+        Assert.Null(account.Tokens);
+        Assert.False(account.Settings.Enabled);
+    }
+
+    [Fact]
+    public void Protector_RejectsAnotherUserAndChangedText()
+    {
+        var protector = new TokenProtector(KeyPath);
+        var text = protector.Protect(_user, _tokens);
+        Assert.Equal(_tokens, protector.Unprotect(_user, text));
+        Assert.NotEqual(text, protector.Protect(_user, _tokens));
+        Assert.Null(protector.Unprotect(Guid.NewGuid(), text));
+        Assert.Null(protector.Unprotect(_user, text[..20] + (text[20] == 'A' ? 'B' : 'A') + text[21..]));
+        Assert.Null(protector.Unprotect(_user, "v1:AAAA"));
+        Assert.Null(protector.Unprotect(_user, "nonsense"));
     }
 
     [Fact]
     public void Store_KeepsADamagedFile()
     {
         File.WriteAllText(FilePath, "{ nope");
-        Assert.Empty(new AccountStore(FilePath).GetAll());
+        Assert.Empty(OpenStore().GetAll());
         Assert.True(File.Exists(FilePath + ".corrupt"));
     }
 
@@ -75,7 +117,7 @@ public sealed class AccountTests : IDisposable
         var discord = new FakeDiscord();
         discord.NextTokens.Enqueue(new TokenResult(null, "authorization_pending"));
         discord.NextTokens.Enqueue(new TokenResult(new TokenPair("a", "r", DateTimeOffset.UtcNow.AddDays(7)), null));
-        var store = new AccountStore(FilePath);
+        var store = OpenStore();
         using var links = new LinkService(discord, store, NullLogger<LinkService>.Instance);
         var linked = new TaskCompletionSource<Guid>();
         links.Linked += (_, id) => linked.SetResult(id);
@@ -92,7 +134,7 @@ public sealed class AccountTests : IDisposable
     {
         var discord = new FakeDiscord();
         discord.NextTokens.Enqueue(new TokenResult(null, "access_denied"));
-        using var links = new LinkService(discord, new AccountStore(FilePath), NullLogger<LinkService>.Instance);
+        using var links = new LinkService(discord, OpenStore(), NullLogger<LinkService>.Instance);
         await links.StartAsync(_user, "7", CancellationToken.None);
         for (var i = 0; i < 300 && links.GetPending(_user)?.Error is null; i++)
         {
@@ -119,4 +161,6 @@ public sealed class AccountTests : IDisposable
     [InlineData(" 123456789012345678 ", "123456789012345678")]
     public void ApplicationId_MustBeValid(string value, string? expected) =>
         Assert.Equal(expected, new PluginConfiguration { ApplicationId = value }.GetApplicationId());
+
+    private AccountStore OpenStore() => new(FilePath, new TokenProtector(KeyPath));
 }

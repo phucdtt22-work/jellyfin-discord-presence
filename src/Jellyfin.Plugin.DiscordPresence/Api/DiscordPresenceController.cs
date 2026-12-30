@@ -107,6 +107,18 @@ public sealed class DiscordPresenceController : ControllerBase
         return File(type.Assembly.GetManifestResourceStream(type.Namespace + ".Web.user.html")!, "text/html; charset=utf-8");
     }
 
+    /// <summary>Gets the script that adds a link to Jellyfin's user menu.</summary>
+    /// <returns>The script.</returns>
+    [HttpGet("menu.js")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult GetMenuScript()
+    {
+        var type = typeof(Plugin);
+        Response.Headers.CacheControl = "public, max-age=86400";
+        return File(type.Assembly.GetManifestResourceStream(type.Namespace + ".Web.menu.js")!, "text/javascript; charset=utf-8");
+    }
+
     /// <summary>Gets the caller's status and settings.</summary>
     /// <returns>The status.</returns>
     [HttpGet("Me")]

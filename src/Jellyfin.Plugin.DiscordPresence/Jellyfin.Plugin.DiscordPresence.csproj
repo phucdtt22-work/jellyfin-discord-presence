@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Web\admin.html" />
+    <EmbeddedResource Include="Web\menu.js" />
     <EmbeddedResource Include="Web\user.html" />
     <InternalsVisibleTo Include="Jellyfin.Plugin.DiscordPresence.Tests" />
   </ItemGroup>

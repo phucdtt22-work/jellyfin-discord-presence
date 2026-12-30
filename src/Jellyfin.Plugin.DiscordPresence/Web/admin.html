@@ -5,7 +5,7 @@
     <title>Discord Presence</title>
 </head>
 <body>
-<div id="DiscordPresencePage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select">
+<div id="DiscordPresencePage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
     <div data-role="content">
         <div class="content-primary">
             <h2 class="sectionTitle">Discord Presence</h2>
@@ -47,6 +47,13 @@
                 <div class="inputContainer" id="dpPublicUrlContainer">
                     <input is="emby-input" type="url" id="dpPublicUrl" label="Public server URL" placeholder="https://jellyfin.example.com" pattern="https://.*">
                     <div class="fieldDescription">Must be reachable from the internet over HTTPS.</div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label">
+                        <input is="emby-checkbox" type="checkbox" id="dpShowMenuLink">
+                        <span>Show in the user menu</span>
+                    </label>
+                    <div class="fieldDescription checkboxFieldDescription">Adds Discord Presence below Profile in Jellyfin's web interface. Reload the page to see a change.</div>
                 </div>
                 <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
             </form>
@@ -109,6 +116,7 @@
                     get('dpArtworkSource').value = config.ArtworkSource;
                     get('dpPublicUrl').value = config.PublicServerUrl;
                     get('dpApplicationId').value = config.ApplicationId;
+                    get('dpShowMenuLink').checked = config.ShowMenuLink;
                     toggleUrl();
                     showSetup(config.ApplicationId);
                     return loadUsers();
@@ -124,6 +132,7 @@
                     config.ArtworkSource = get('dpArtworkSource').value;
                     config.PublicServerUrl = get('dpPublicUrl').value.trim();
                     config.ApplicationId = get('dpApplicationId').value.trim();
+                    config.ShowMenuLink = get('dpShowMenuLink').checked;
                     return ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
                         showSetup(config.ApplicationId);
                         Dashboard.processPluginConfigurationUpdateResult(result);

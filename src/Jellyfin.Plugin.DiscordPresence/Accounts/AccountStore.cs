@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Jellyfin.Plugin.DiscordPresence.Configuration;
+using Jellyfin.Plugin.DiscordPresence.Discord;
 
 namespace Jellyfin.Plugin.DiscordPresence.Accounts;
 
@@ -22,7 +24,7 @@ public interface IAccountStore
     LinkedAccount Update(Guid userId, Func<LinkedAccount, LinkedAccount> change);
 }
 
-/// <summary>Keeps accounts in a JSON file that only the server's own user can read.</summary>
+/// <summary>Keeps accounts in a JSON file, with encrypted tokens.</summary>
 public sealed class AccountStore : IAccountStore
 {
     private static readonly JsonSerializerOptions _json = new()
@@ -32,15 +34,23 @@ public sealed class AccountStore : IAccountStore
     };
 
     private readonly string _path;
+    private readonly TokenProtector _protector;
     private readonly Lock _lock = new();
     private readonly Dictionary<Guid, LinkedAccount> _accounts;
 
     /// <summary>Initializes a new instance of the <see cref="AccountStore"/> class.</summary>
     /// <param name="path">File path.</param>
-    public AccountStore(string path)
+    /// <param name="protector">Encrypts the tokens.</param>
+    public AccountStore(string path, TokenProtector protector)
     {
         _path = path;
-        _accounts = Load(path);
+        _protector = protector;
+        _accounts = Load();
+        if (_accounts.Count > 0)
+        {
+            // Version 1.0.0 stored tokens as plain text. Do not wait for the next change to replace them.
+            Save();
+        }
     }
 
     /// <inheritdoc />
@@ -73,42 +83,53 @@ public sealed class AccountStore : IAccountStore
         }
     }
 
-    private static Dictionary<Guid, LinkedAccount> Load(string path)
+    private Dictionary<Guid, LinkedAccount> Load()
     {
-        if (!File.Exists(path))
+        if (!File.Exists(_path))
         {
             return [];
         }
 
+        List<StoredAccount> stored;
         try
         {
-            return JsonSerializer.Deserialize<List<LinkedAccount>>(File.ReadAllText(path), _json)!
-                .ToDictionary(a => a.UserId, a => a with { Settings = (a.Settings ?? new()).Normalize() });
+            stored = JsonSerializer.Deserialize<List<StoredAccount>>(File.ReadAllText(_path), _json)!;
         }
         catch (JsonException)
         {
             // Keep the damaged file for inspection instead of overwriting it on the next save.
-            File.Move(path, path + ".corrupt", overwrite: true);
+            File.Move(_path, _path + ".corrupt", overwrite: true);
             return [];
         }
+
+        return stored.ToDictionary(a => a.UserId, a => new LinkedAccount
+        {
+            UserId = a.UserId,
+            Settings = (a.Settings ?? new()).Normalize(),
+            ApplicationId = a.ApplicationId ?? string.Empty,
+            Discord = a.Discord,
+            Tokens = a.EncryptedTokens is { } text ? _protector.Unprotect(a.UserId, text) : a.Tokens,
+        });
     }
 
     private void Save()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        var temp = _path + ".tmp";
-        File.Delete(temp);
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows())
-        {
-            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        }
-
-        using (var stream = new FileStream(temp, options))
-        {
-            JsonSerializer.Serialize(stream, _accounts.Values, _json);
-        }
-
-        File.Move(temp, _path, overwrite: true);
+        var stored = _accounts.Values.Select(a => new StoredAccount(
+            a.UserId,
+            a.Settings,
+            a.ApplicationId,
+            a.Discord,
+            a.Tokens is { } tokens ? _protector.Protect(a.UserId, tokens) : null,
+            null));
+        PrivateFile.Write(_path, stream => JsonSerializer.Serialize(stream, stored, _json));
     }
+
+    /// <summary>An account as it is written to the file.</summary>
+    private sealed record StoredAccount(
+        Guid UserId,
+        UserSettings? Settings,
+        string? ApplicationId,
+        DiscordUser? Discord,
+        string? EncryptedTokens,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TokenPair? Tokens);
 }

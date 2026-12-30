@@ -33,6 +33,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the public server URL, used only with <see cref="ArtworkSource.Server"/>.</summary>
     public string PublicServerUrl { get; set; } = string.Empty;
 
+    /// <summary>Gets or sets a value indicating whether Jellyfin's user menu links to the personal page.</summary>
+    public bool ShowMenuLink { get; set; } = true;
+
     /// <summary>Gets the application ID to use for new links.</summary>
     /// <returns>The ID, or null until the administrator has entered a valid one.</returns>
     public string? GetApplicationId()
