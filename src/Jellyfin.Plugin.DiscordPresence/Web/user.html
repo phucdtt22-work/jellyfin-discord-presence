@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discord Presence</title>
+<style>
+:root{--bg:#101014;--panel:#1a1b21;--line:#2b2d36;--text:#eceef4;--muted:#a0a5b5;--accent:#5865f2;--accent-hover:#4752c4;--ok:#3fb950;--bad:#f47067;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:32px 20px 110px}
+header{margin-bottom:24px}
+h1{font-size:26px;margin:0}
+h2{font-size:16px;margin:0 0 14px}
+p{margin:0}
+a{color:#8b95ff}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:18px}
+.columns{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+.columns>*{min-width:0}
+.sticky{position:sticky;top:20px}
+@media(max-width:860px){.columns{grid-template-columns:minmax(0,1fr)}.sticky{position:static;order:-1}}
+button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:8px;padding:9px 16px;cursor:pointer}
+button:hover{background:var(--accent-hover)}
+button:disabled{opacity:.5;cursor:default}
+button.plain{background:#2d2f3a}
+button.plain:hover{background:#3a3d4a}
+:focus-visible{outline:2px solid #aab2ff;outline-offset:2px}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.check{display:flex;gap:10px;align-items:flex-start;padding:7px 0;cursor:pointer}
+.check input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--accent);flex:none}
+.check span span{display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+@media(max-width:520px){.grid2{grid-template-columns:1fr}}
+label.field{display:block;margin-top:12px}
+label.field>span{display:block;margin-bottom:5px}
+input[type=text],input[type=number],select{width:100%;font:inherit;color:var(--text);background:#111218;border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+code{background:#111218;border-radius:4px;padding:1px 5px;font-size:12.5px}
+.code{font:700 30px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;margin:12px 0}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--muted);margin-right:8px}
+.dot.on{background:var(--ok)}
+.error{color:var(--bad)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.tabs button{padding:5px 11px;font-size:13px;background:#24262f;color:var(--muted)}
+.tabs button[aria-pressed=true]{background:var(--accent);color:#fff}
+.card{background:#232428;border-radius:10px;padding:14px;color:#f2f3f5}
+.card .head{font-size:12px;font-weight:600;color:#dbdee1;margin-bottom:10px}
+.card .body{display:flex;gap:12px}
+.art{position:relative;width:84px;height:84px;flex:none}
+.art svg{width:84px;height:84px;border-radius:8px;display:block}
+.art .badge{position:absolute;right:-5px;bottom:-5px;width:26px;height:26px;border-radius:50%;border:3px solid #232428;background:#f2f3f5;color:#232428;display:grid;place-items:center}
+.art .badge svg{width:12px;height:12px;border-radius:0}
+.lines{min-width:0;flex:1;font-size:14px;line-height:1.35}
+.lines div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lines .details{font-weight:600}
+.lines .link{text-decoration:underline;text-decoration-color:#6d6f78;text-underline-offset:2px}
+.lines .state{color:#dbdee1}
+.bar{display:flex;align-items:center;gap:8px;margin-top:9px;font:11px ui-monospace,Menlo,Consolas,monospace;color:#dbdee1}
+.bar i{flex:1;height:4px;border-radius:2px;background:#4e5058;overflow:hidden}
+.bar i b{display:block;height:100%;background:#f2f3f5}
+.elapsed{color:#43b581;font:600 12px ui-monospace,Menlo,Consolas,monospace;margin-top:6px}
+.card .button{background:#4e5058;border-radius:6px;text-align:center;font-size:13px;font-weight:600;padding:7px;margin-top:9px}
+.member{display:flex;gap:10px;align-items:center;margin-top:14px;padding:9px 12px;background:#232428;border-radius:8px}
+.member .avatar{width:32px;height:32px;border-radius:50%;background:var(--accent);flex:none;display:grid;place-items:center;font-weight:700}
+.member div:last-child{min-width:0}
+.member p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.save{position:fixed;left:0;right:0;bottom:0;background:#16171dee;border-top:1px solid var(--line);padding:12px 20px}
+.save .row{max-width:1000px;margin:0 auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Discord Presence</h1>
+    <p class="muted">Show what you watch and listen to on your Discord profile.</p>
+  </header>
+
+  <section class="panel" id="signedOut" hidden>
+    <h2>Sign in to Jellyfin first</h2>
+    <p class="muted">This page uses your Jellyfin session. Sign in on this address in the same browser, then come back.</p>
+    <p style="margin-top:14px"><a id="webLink" href="web/">Open Jellyfin</a></p>
+  </section>
+  <p id="loading" class="muted">Loading…</p>
+
+  <div id="app" hidden>
+    <section class="panel" aria-live="polite">
+      <div id="notConfigured" hidden>
+        <h2 style="margin-bottom:4px">Discord is not set up on this server yet</h2>
+        <p class="muted small">An administrator has to enter a Discord application ID under <strong>Dashboard → Plugins → Discord Presence</strong>. You can already choose your settings below.</p>
+      </div>
+      <div id="unlinked">
+        <div class="row">
+          <div>
+            <h2 style="margin-bottom:4px">Connect your Discord account</h2>
+            <p class="muted small">You confirm a short code on discord.com. Your password never passes through this server.</p>
+          </div>
+          <button id="link">Connect Discord</button>
+        </div>
+        <p id="linkError" class="error small" style="margin-top:12px" hidden></p>
+      </div>
+      <div id="pending" hidden>
+        <h2>Confirm this code on Discord</h2>
+        <p class="code" id="userCode"></p>
+        <p class="muted small">Check that Discord shows the same code. Only approve it if you started this yourself.</p>
+        <p style="margin-top:14px"><a id="verify" target="_blank" rel="noopener noreferrer">Open discord.com and confirm</a></p>
+        <p class="muted small" style="margin-top:10px">Waiting for your confirmation… <span id="countdown"></span></p>
+      </div>
+      <div id="linked" class="row" hidden>
+        <div><span class="dot on"></span>Connected as <strong id="discordName"></strong></div>
+        <button id="unlink" class="plain">Disconnect</button>
+      </div>
+    </section>
+
+    <div class="columns">
+      <form id="form">
+        <section class="panel">
+          <h2>What to share</h2>
+          <label class="check"><input type="checkbox" name="Enabled"><span>Share my activity<span class="muted small">Turn this off to go private without disconnecting.</span></span></label>
+          <div class="grid2">
+            <label class="check"><input type="checkbox" name="ShareMovies"><span>Movies</span></label>
+            <label class="check"><input type="checkbox" name="ShareEpisodes"><span>TV shows</span></label>
+            <label class="check"><input type="checkbox" name="ShareMusic"><span>Music and audiobooks</span></label>
+            <label class="check"><input type="checkbox" name="ShareLiveTv"><span>Live TV</span></label>
+            <label class="check"><input type="checkbox" name="ShareOther"><span>Home videos and other video</span></label>
+          </div>
+        </section>
+        <section class="panel">
+          <h2>Never share these libraries</h2>
+          <div id="libraries" class="grid2"></div>
+          <label class="field"><span>Ignore these clients</span><input type="text" name="IgnoredClients" placeholder="Feishin, Kodi" maxlength="512"></label>
+          <p class="muted small" style="margin-top:5px">Useful for apps that update Discord themselves. Separate names with commas.</p>
+        </section>
+        <section class="panel">
+          <h2>Card</h2>
+          <div class="grid2">
+            <label class="check"><input type="checkbox" name="ShowArtwork"><span>Posters and covers</span></label>
+            <label class="check"><input type="checkbox" name="ShowProgress"><span>Progress bar</span></label>
+            <label class="check"><input type="checkbox" name="ShowLinks"><span>Clickable titles</span></label>
+            <label class="check"><input type="checkbox" name="ShowButtons"><span>Buttons</span></label>
+            <label class="check"><input type="checkbox" name="ShowPaused"><span>Keep the card while paused</span></label>
+          </div>
+          <label class="field"><span>Remove a paused card after (minutes, 0 keeps it)</span><input type="number" name="ClearPausedAfterMinutes" min="0" max="1440"></label>
+          <label class="field"><span>Text in the member list</span>
+            <select name="StatusLine"><option value="Details">First line, usually the title</option><option value="State">Second line</option><option value="ActivityName">Activity name</option></select></label>
+          <label class="field"><span>Music links open</span>
+            <select name="MusicLinks"><option value="MusicBrainz">MusicBrainz (tagged files only)</option><option value="Spotify">Spotify search</option><option value="YouTubeMusic">YouTube Music search</option></select></label>
+        </section>
+        <section class="panel">
+          <h2>Text</h2>
+          <p class="muted small">Placeholders: <code>{title}</code> <code>{year}</code> <code>{genres}</code> <code>{series}</code> <code>{season}</code> <code>{episode}</code> <code>{artist}</code> <code>{artists}</code> <code>{album}</code> <code>{channel}</code> <code>{rating}</code> <code>{client}</code> <code>{device}</code></p>
+          <p class="muted small" style="margin-top:6px">Text in <code>[square brackets]</code> disappears when a placeholder inside it is empty.</p>
+          <div id="templates"></div>
+          <button type="button" class="plain" id="resetText" style="margin-top:16px">Restore default text</button>
+        </section>
+      </form>
+
+      <aside class="panel sticky">
+        <h2>Preview</h2>
+        <div class="tabs" id="kinds" role="group" aria-label="Media type"></div>
+        <div class="card" id="card"></div>
+        <div class="member">
+          <div class="avatar" id="avatar" aria-hidden="true"></div>
+          <div><p id="memberName" style="font-weight:600"></p><p id="memberStatus" class="muted small"></p></div>
+        </div>
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="paused"><span>Paused</span></label>
+        <button id="test" class="plain" style="width:100%;margin-top:8px">Show on Discord for 30 seconds</button>
+        <p class="muted small" style="margin-top:8px">The preview uses sample media and a placeholder poster.</p>
+      </aside>
+    </div>
+  </div>
+</main>
+<div class="save" id="saveBar" hidden><div class="row"><span id="saveStatus" class="small" role="status">You have unsaved changes.</span><button id="save">Save changes</button></div></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const base = location.pathname.replace(/\/+$/, '');
+  const root = base.replace(/\/[^/]*$/, '');
+  const kinds = [['Movie', 'Movie'], ['Episode', 'TV show'], ['Music', 'Music'], ['LiveTv', 'Live TV'], ['Other', 'Other']];
+  const checks = ['Enabled', 'ShareMovies', 'ShareEpisodes', 'ShareMusic', 'ShareLiveTv', 'ShareOther', 'ShowArtwork', 'ShowProgress', 'ShowLinks', 'ShowButtons', 'ShowPaused'];
+  const values = ['IgnoredClients', 'StatusLine', 'MusicLinks'];
+  const errors = {
+    access_denied: 'You declined the request on Discord.',
+    expired_token: 'The code expired. Please try again.',
+    refused: 'Discord did not issue a code. Ask an administrator to check the Discord application: Public Client and the Social SDK must be enabled.'
+  };
+  const defaults = {
+    Movie: ['{title}[ ({year})]', '{genres}'], Episode: ['{series}', '[{episode} · ]{title}'], Music: ['{title}', '{artists}'],
+    LiveTv: ['{title}', '{channel}'], Other: ['{title}', '{artists}']
+  };
+  let token, status, kind = 'Movie', saved = '', previewRun = 0, poll;
+
+  const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+
+  async function findToken() {
+    let servers = [];
+    try { servers = JSON.parse(localStorage.getItem('jellyfin_credentials')).Servers || []; } catch { /* not signed in */ }
+    servers = servers.filter(s => s.AccessToken);
+    if (servers.length > 1) {
+      const info = await (await fetch(root + '/System/Info/Public')).json();
+      servers = servers.filter(s => s.Id === info.Id);
+    }
+    return servers[0] && servers[0].AccessToken;
+  }
+
+  async function api(path, body) {
+    const response = await fetch(base + '/' + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { Authorization: 'MediaBrowser Token="' + token + '"', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status), { status: response.status });
+    return response.status === 204 ? null : response.json();
+  }
+
+  function readForm() {
+    const f = $('form').elements, settings = {};
+    checks.forEach(n => settings[n] = f[n].checked);
+    values.forEach(n => settings[n] = f[n].value);
+    settings.ClearPausedAfterMinutes = Math.min(1440, Math.max(0, parseInt(f.ClearPausedAfterMinutes.value, 10) || 0));
+    settings.ExcludedLibraries = [...document.querySelectorAll('#libraries input:checked')].map(i => i.value);
+    kinds.forEach(([k]) => settings[k] = { Details: f[k + 'Details'].value, State: f[k + 'State'].value });
+    return settings;
+  }
+
+  function fillForm(settings) {
+    const f = $('form').elements;
+    checks.forEach(n => f[n].checked = settings[n]);
+    values.forEach(n => f[n].value = settings[n]);
+    f.ClearPausedAfterMinutes.value = settings.ClearPausedAfterMinutes;
+    kinds.forEach(([k]) => { f[k + 'Details'].value = settings[k].Details; f[k + 'State'].value = settings[k].State; });
+  }
+
+  function changed() {
+    const dirty = JSON.stringify(readForm()) !== saved;
+    $('saveBar').hidden = !dirty;
+    if (dirty) $('saveStatus').textContent = 'You have unsaved changes.';
+    preview();
+  }
+
+  const clock = ms => {
+    const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), pad = n => String(n).padStart(2, '0');
+    return (h ? h + ':' + pad(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + pad(s % 60);
+  };
+
+  const hues = { Movie: ['#6a5cff', '#d05ce3'], Episode: ['#0f9b8e', '#3a6df0'], Music: ['#ff7a59', '#d6336c'], LiveTv: ['#2f80ed', '#56ccf2'], Other: ['#6b7280', '#9ca3af'], none: ['#aa5cc3', '#00a4dc'] };
+  function poster(name) {
+    const [a, b] = hues[name];
+    const box = el('div', { className: 'art' });
+    box.innerHTML = '<svg viewBox="0 0 84 84" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient></defs><rect width="84" height="84" fill="url(#g)"/><path d="M34 28l22 14-22 14z" fill="#fff" fill-opacity=".85"/></svg>';
+    return box;
+  }
+
+  function render(a) {
+    const card = $('card'), s = readForm();
+    card.replaceChildren(el('div', { className: 'head', textContent: (a.type === 2 ? 'Listening to ' : 'Watching ') + a.name }));
+    const art = poster(s.ShowArtwork ? kind : 'none');
+    if (a.assets && a.assets.small_image) {
+      const badge = el('div', { className: 'badge' });
+      badge.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h3v10H2zM7 1h3v10H7z" fill="currentColor"/></svg>';
+      art.append(badge);
+    }
+    const lines = el('div', { className: 'lines' });
+    const line = (text, url, cls) => text && lines.append(el('div', { className: cls + (url ? ' link' : ''), textContent: text, title: text }));
+    line(a.details, a.details_url, 'details');
+    line(a.state, a.state_url, 'state');
+    const t = a.timestamps;
+    if (t && t.end) {
+      const total = t.end - t.start, now = Math.min(total, Date.now() - t.start), fill = el('b');
+      fill.style.width = (100 * now / total) + '%';
+      lines.append(el('div', { className: 'bar' }, clock(now), el('i', {}, fill), clock(total)));
+    } else if (t) {
+      lines.append(el('div', { className: 'elapsed', textContent: clock(Date.now() - t.start) }));
+    }
+    card.append(el('div', { className: 'body' }, art, lines));
+    (a.buttons || []).forEach(b => card.append(el('div', { className: 'button', textContent: b.label })));
+    const shown = [a.name, a.state, a.details][a.status_display_type] || a.name;
+    $('memberStatus').textContent = (a.type === 2 ? 'Listening to ' : 'Watching ') + shown;
+  }
+
+  let previewTimer;
+  function preview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(async () => {
+      const run = ++previewRun;
+      try {
+        const activity = await api('Me/Preview', { Settings: readForm(), Kind: kind, Paused: $('paused').checked });
+        if (run === previewRun) render(activity);
+      } catch { if (run === previewRun) $('card').textContent = 'The preview could not be loaded.'; }
+    }, 150);
+  }
+
+  function showConnection() {
+    const pending = status.Pending && !status.Pending.Error ? status.Pending : null;
+    $('linked').hidden = !status.IsLinked;
+    $('pending').hidden = status.IsLinked || !pending;
+    $('notConfigured').hidden = status.IsConfigured || status.IsLinked || !!pending;
+    $('unlinked').hidden = !status.IsConfigured || status.IsLinked || !!pending;
+    $('discordName').textContent = status.DiscordName || 'your Discord account';
+    $('test').disabled = !status.IsLinked;
+    const failed = status.Pending && status.Pending.Error;
+    const revoked = !status.IsLinked && status.DiscordName;
+    $('linkError').hidden = !failed && !revoked;
+    $('linkError').textContent = failed ? errors[failed] || 'Connecting failed. Please try again.'
+      : revoked ? 'Discord no longer accepts the connection to ' + status.DiscordName + '. Please connect again.' : '';
+    const name = status.DiscordName || status.UserName;
+    $('memberName').textContent = name;
+    $('avatar').textContent = [...name][0].toUpperCase();
+    if (pending) {
+      $('userCode').textContent = pending.UserCode;
+      if (pending.Url.startsWith('https://discord.com/')) $('verify').href = pending.Url;
+      const left = new Date(pending.ExpiresAt) - Date.now();
+      $('countdown').textContent = left > 0 ? clock(left) + ' left' : '';
+    }
+    clearTimeout(poll);
+    if (pending) poll = setTimeout(async () => {
+      try { status = await api('Me'); } catch { /* try again */ }
+      showConnection();
+    }, 2000);
+  }
+
+  function busy(button, work) {
+    button.addEventListener('click', async e => {
+      e.preventDefault();
+      button.disabled = true;
+      try { await work(); } finally { button.disabled = false; if (button.id === 'test') button.disabled = !status.IsLinked; }
+    });
+  }
+
+  function build() {
+    kinds.forEach(([k, label]) => {
+      const tab = el('button', { type: 'button', textContent: label });
+      tab.setAttribute('aria-pressed', k === kind);
+      tab.addEventListener('click', () => {
+        kind = k;
+        [...$('kinds').children].forEach(c => c.setAttribute('aria-pressed', c === tab));
+        preview();
+      });
+      $('kinds').append(tab);
+      [['Details', 'first line'], ['State', 'second line']].forEach(([part, what]) =>
+        $('templates').append(el('label', { className: 'field' }, el('span', { textContent: label + ', ' + what }), el('input', { type: 'text', name: k + part, maxLength: 256 }))));
+    });
+    status.Libraries.forEach(l => {
+      const input = el('input', { type: 'checkbox', value: l.Id });
+      input.checked = status.Settings.ExcludedLibraries.includes(l.Id);
+      $('libraries').append(el('label', { className: 'check' }, input, el('span', { textContent: l.Name })));
+    });
+    if (!status.Libraries.length) $('libraries').append(el('p', { className: 'muted small', textContent: 'No libraries found.' }));
+
+    $('form').addEventListener('input', changed);
+    $('form').addEventListener('submit', e => { e.preventDefault(); $('save').click(); });
+    $('paused').addEventListener('change', preview);
+    $('resetText').addEventListener('click', () => {
+      const f = $('form').elements;
+      kinds.forEach(([k]) => [f[k + 'Details'].value, f[k + 'State'].value] = defaults[k]);
+      changed();
+    });
+    busy($('save'), async () => {
+      const settings = readForm();
+      try {
+        await api('Me/Settings', settings);
+        saved = JSON.stringify(settings);
+        changed();
+      } catch { $('saveStatus').textContent = 'Saving failed. Please try again.'; }
+    });
+    busy($('link'), async () => {
+      try { status.Pending = await api('Me/Link', {}); } catch { status.Pending = { Error: 'refused' }; }
+      showConnection();
+    });
+    busy($('unlink'), async () => {
+      if (!confirm('Disconnect Discord? Your settings are kept.')) return;
+      await api('Me/Unlink', {});
+      status = await api('Me');
+      showConnection();
+    });
+    busy($('test'), () => api('Me/Test', { Settings: readForm(), Kind: kind, Paused: $('paused').checked }));
+  }
+
+  (async () => {
+    $('webLink').href = root + '/web/';
+    try {
+      token = await findToken();
+      if (token) status = await api('Me');
+    } catch (e) {
+      if (e.status !== 401 && e.status !== 403) { $('loading').textContent = 'The server could not be reached. Reload the page to try again.'; return; }
+    }
+    $('loading').hidden = true;
+    if (!status) { $('signedOut').hidden = false; return; }
+    build();
+    fillForm(status.Settings);
+    saved = JSON.stringify(readForm());
+    showConnection();
+    preview();
+    $('app').hidden = false;
+  })();
+})();
+</script>
+</body>
+</html>

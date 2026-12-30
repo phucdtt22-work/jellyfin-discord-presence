@@ -1,0 +1,12 @@
+[
+  {
+    "guid": "06d68cb5-ea1f-4f54-945a-b1a818ff5407",
+    "name": "Discord Presence",
+    "overview": "Shows what you watch and listen to on your Discord profile.",
+    "description": "Discord Rich Presence for movies, TV shows, music and live TV. Runs on the server and works with every client. Users connect their own account with a short code, without a user token.",
+    "owner": "phucdtt22-work",
+    "category": "General",
+    "imageUrl": "https://raw.githubusercontent.com/phucdtt22-work/jellyfin-discord-presence/main/assets/banner.png",
+    "versions": []
+  }
+]

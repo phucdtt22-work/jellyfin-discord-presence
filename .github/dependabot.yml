@@ -1,0 +1,11 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+  - package-ecosystem: nuget
+    directory: /
+    schedule: { interval: monthly }
+    ignore:
+      # The plugin is built against the oldest server it supports.
+      - dependency-name: "Jellyfin.*"

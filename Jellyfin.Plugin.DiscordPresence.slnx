@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Jellyfin.Plugin.DiscordPresence/Jellyfin.Plugin.DiscordPresence.csproj" />
+  <Project Path="tests/Jellyfin.Plugin.DiscordPresence.Tests/Jellyfin.Plugin.DiscordPresence.Tests.csproj" />
+</Solution>

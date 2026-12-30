@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Discord Presence</title>
+</head>
+<body>
+<div id="DiscordPresencePage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select">
+    <div data-role="content">
+        <div class="content-primary">
+            <h2 class="sectionTitle">Discord Presence</h2>
+            <div class="verticalSection" id="dpUserSection" style="display:none">
+                <p>Every user connects their own Discord account on this page. You can share the link with them:</p>
+                <p><a is="emby-linkbutton" class="raised button-submit emby-button" id="dpUserPage" target="_blank" rel="noopener"><span>Connect Discord and personal settings</span></a></p>
+                <p class="fieldDescription" id="dpUserUrl"></p>
+            </div>
+            <form id="DiscordPresenceForm">
+                <h3>Discord application</h3>
+                <p id="dpMissing" style="display:none"><strong>Users cannot connect until you enter an application ID.</strong></p>
+                <details id="dpSteps">
+                    <summary style="cursor:pointer">How to create your application (about 5 minutes)</summary>
+                    <ol>
+                        <li>Create a team in the <a is="emby-linkbutton" class="button-link" href="https://discord.com/developers/teams" target="_blank" rel="noopener">Discord Developer Portal</a>.</li>
+                        <li>Create an <a is="emby-linkbutton" class="button-link" href="https://discord.com/developers/applications" target="_blank" rel="noopener">application</a> that belongs to the team.</li>
+                        <li>Under <b>OAuth2</b>, turn on <b>Public Client</b> and save. A redirect URL is not needed.</li>
+                        <li>Under <b>Discord Social SDK → Getting Started</b>, fill in the form and submit it.</li>
+                        <li>Copy the <b>Application ID</b> from <b>General Information</b>.</li>
+                    </ol>
+                </details>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" id="dpApplicationId" label="Discord application ID" pattern="\s*[0-9]{17,20}\s*" inputmode="numeric" required>
+                    <div class="fieldDescription">Never enter a client secret or a bot token here. After a change, connected users keep the old application until they connect again.</div>
+                </div>
+                <h3>Server settings</h3>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" id="dpActivityName" label="Activity name" maxlength="128" required>
+                    <div class="fieldDescription">Shown after "Watching" or "Listening to".</div>
+                </div>
+                <div class="selectContainer">
+                    <select is="emby-select" id="dpArtworkSource" label="Posters and covers">
+                        <option value="Public">From public metadata services (recommended)</option>
+                        <option value="Server">From this server</option>
+                        <option value="None">Jellyfin logo only</option>
+                    </select>
+                    <div class="fieldDescription">Public services never reveal your server. Images from this server do: Discord keeps the original address in the image link.</div>
+                </div>
+                <div class="inputContainer" id="dpPublicUrlContainer">
+                    <input is="emby-input" type="url" id="dpPublicUrl" label="Public server URL" placeholder="https://jellyfin.example.com" pattern="https://.*">
+                    <div class="fieldDescription">Must be reachable from the internet over HTTPS.</div>
+                </div>
+                <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
+            </form>
+            <div class="verticalSection" style="margin-top:2em">
+                <h3>Connected users</h3>
+                <div id="dpUsers"></div>
+            </div>
+        </div>
+    </div>
+    <script type="text/javascript">
+        (function () {
+            var pluginId = '06d68cb5-ea1f-4f54-945a-b1a818ff5407';
+            var page = document.querySelector('#DiscordPresencePage');
+            var get = function (id) { return page.querySelector('#' + id); };
+
+            function toggleUrl() {
+                var server = get('dpArtworkSource').value === 'Server';
+                get('dpPublicUrlContainer').style.display = server ? '' : 'none';
+                get('dpPublicUrl').required = server;
+            }
+
+            function showSetup(applicationId) {
+                var ready = /^[0-9]{17,20}$/.test(applicationId);
+                get('dpMissing').style.display = ready ? 'none' : '';
+                get('dpSteps').open = !ready;
+                get('dpUserSection').style.display = ready ? '' : 'none';
+            }
+
+            function loadUsers() {
+                return ApiClient.getJSON(ApiClient.getUrl('DiscordPresence/Users')).then(function (users) {
+                    var list = get('dpUsers');
+                    list.textContent = users.length ? '' : 'Nobody has connected Discord yet.';
+                    users.forEach(function (user) {
+                        var row = document.createElement('div');
+                        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:1em;padding:.4em 0';
+                        var text = document.createElement('span');
+                        text.textContent = user.UserName + ' → ' + (user.DiscordName || 'Discord') + (user.IsLinked ? '' : ' (needs to connect again)');
+                        var button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'raised emby-button';
+                        button.textContent = 'Disconnect';
+                        button.addEventListener('click', function () {
+                            button.disabled = true;
+                            ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('DiscordPresence/Users/' + user.UserId + '/Unlink') })
+                                .then(loadUsers, function () { button.disabled = false; });
+                        });
+                        row.append(text, button);
+                        list.append(row);
+                    });
+                });
+            }
+
+            page.addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                var url = ApiClient.getUrl('DiscordPresence');
+                get('dpUserPage').href = url;
+                get('dpUserUrl').textContent = url;
+                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                    get('dpActivityName').value = config.ActivityName;
+                    get('dpArtworkSource').value = config.ArtworkSource;
+                    get('dpPublicUrl').value = config.PublicServerUrl;
+                    get('dpApplicationId').value = config.ApplicationId;
+                    toggleUrl();
+                    showSetup(config.ApplicationId);
+                    return loadUsers();
+                }).finally(function () { Dashboard.hideLoadingMsg(); });
+            });
+
+            get('dpArtworkSource').addEventListener('change', toggleUrl);
+            get('DiscordPresenceForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                    config.ActivityName = get('dpActivityName').value.trim();
+                    config.ArtworkSource = get('dpArtworkSource').value;
+                    config.PublicServerUrl = get('dpPublicUrl').value.trim();
+                    config.ApplicationId = get('dpApplicationId').value.trim();
+                    return ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                        showSetup(config.ApplicationId);
+                        Dashboard.processPluginConfigurationUpdateResult(result);
+                    });
+                });
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>

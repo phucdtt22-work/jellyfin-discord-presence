@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Check that the tag is on main
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          git checkout "$GITHUB_SHA"
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test -c Release
+      - run: scripts/package.sh "$VERSION"
+      - name: Read the changelog
+        run: |
+          awk -v v="$VERSION" '/^## /{p = index($0, "[" v "]") > 0; next} p' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG.md has no section for $VERSION"; exit 1; }
+      - name: Publish the release
+        run: gh release create "$GITHUB_REF_NAME" "dist/jellyfin-discord-presence_$VERSION.0.zip" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+      - name: Add it to the plugin repository
+        run: |
+          cp notes.md "$RUNNER_TEMP/notes.md"
+          git checkout main
+          python3 scripts/update_manifest.py "$VERSION" "dist/jellyfin-discord-presence_$VERSION.0.zip" "$RUNNER_TEMP/notes.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish $VERSION in manifest.json" manifest.json
+          git push origin main

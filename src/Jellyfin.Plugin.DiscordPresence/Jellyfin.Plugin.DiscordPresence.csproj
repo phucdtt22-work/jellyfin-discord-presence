@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Built against the oldest supported server so one binary covers all of 12.x. -->
+    <PackageReference Include="Jellyfin.Controller" Version="12.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="Jellyfin.Model" Version="12.0.0" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Web\admin.html" />
+    <EmbeddedResource Include="Web\user.html" />
+    <InternalsVisibleTo Include="Jellyfin.Plugin.DiscordPresence.Tests" />
+  </ItemGroup>
+
+</Project>
