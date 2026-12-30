@@ -20,6 +20,7 @@ A Jellyfin plugin that shows what you watch and listen to on your Discord profil
 - **Progress bar**, and a "paused for" timer while playback is paused
 - **Links and buttons** for IMDb, TMDB, MusicBrainz, Spotify or YouTube Music
 - **Settings for every user**: hide libraries, ignore clients, change the text and preview the result
+- **In the user menu** of Jellyfin's web interface, below Profile
 - **No user token**: you connect by confirming a short code on discord.com
 
 ## Install
@@ -32,10 +33,10 @@ A Jellyfin plugin that shows what you watch and listen to on your Discord profil
 
 2. Install **Discord Presence** from the catalog and restart Jellyfin.
 3. [Create your own Discord application](#create-a-discord-application) and enter its ID under **Dashboard → Plugins → Discord Presence**.
-4. Sign in to Jellyfin in your browser, then open `https://your-jellyfin-address/DiscordPresence`.
+4. Reload Jellyfin in your browser and select **Discord Presence** in the user menu, below **Profile**. You can also open `https://your-jellyfin-address/DiscordPresence`.
 5. Select **Connect Discord** and confirm the code.
 
-Play something, and it appears on your profile within a few seconds. Only the administrator does steps 1 to 3. Every user connects their own account, so share the link from step 4 with them.
+Play something, and it appears on your profile within a few seconds. Only the administrator does steps 1 to 3. Every user connects their own account from step 4 on.
 
 If nothing shows up, turn on activity sharing in Discord under **Settings → Activity Privacy**.
 
@@ -75,12 +76,14 @@ Administrators find these under **Dashboard → Plugins → Discord Presence**.
 |---|---|---|
 | Discord application ID | None | Required. See [above](#create-a-discord-application) |
 | Activity name | `Jellyfin` | Shown after "Watching" or "Listening to" |
+| Show in the user menu | On | Adds the link below Profile in the web interface |
 | Posters and covers | Public services | Images from your own server need a public HTTPS address, which others can then see |
 
 ## Privacy and limits
 
 - **Permissions:** Discord has no permission just for setting an activity. The one the plugin needs also covers your friends list, which the plugin does not read.
-- **Tokens** stay on your Jellyfin server, unencrypted, in a file that only the server account can read on Linux and macOS. See [SECURITY.md](SECURITY.md).
+- **Tokens** stay on your Jellyfin server and are encrypted. The key is on the same server, so this does not protect against someone who controls it. See [SECURITY.md](SECURITY.md).
+- **Menu link:** Jellyfin has no plugin API for its user menu, so the plugin adds a small script to the web page while it is being sent. It changes no files, and you can turn it off.
 - **Posters** come from the metadata services enabled in Jellyfin, plus the Cover Art Archive for tagged music. Discord loads the images itself.
 - **Your responsibility:** the server administrator owns the Discord application and is responsible for following Discord's terms.
 - **Unofficial API:** the plugin uses Discord's OAuth2 sign-in and its headless sessions API. Discord does not document that API, so it may change or stop working.
@@ -93,6 +96,7 @@ Administrators find these under **Dashboard → Plugins → Discord Presence**.
 | "Discord did not issue a code" | Check that **Public Client** and the **Social SDK** are enabled for the application, and that it belongs to a team |
 | "Sign in to Jellyfin first" | Sign in at exactly the same address, in the same browser |
 | The Jellyfin logo instead of a poster | The item has no match in the metadata services. Use **Identify** in Jellyfin |
+| No **Discord Presence** in the user menu | Check that the application ID is saved and **Show in the user menu** is on, then reload the page. Apps with their own interface do not show it, so use the address from step 4 |
 | Two cards at once | Your client also updates Discord itself. Add its name under **Ignore these clients** |
 | Buttons do nothing on your own profile | Discord may only make them work for other people |
 

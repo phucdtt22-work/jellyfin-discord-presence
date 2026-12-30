@@ -4,6 +4,12 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [1.1.0]
+
+- Discord Presence is now in Jellyfin's user menu, below Profile, and on the settings page. Administrators can turn this off
+- Discord tokens are now encrypted. Existing connections are converted at the first start and keep working
+- Backups made before this update can still contain unencrypted tokens
+
 ## [1.0.0]
 
 First release, for Jellyfin 12.
